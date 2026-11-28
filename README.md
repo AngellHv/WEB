@@ -46,29 +46,4 @@ npm start
 
 Abre `http://localhost:4200`. La API queda en `http://localhost:8080/api`. La URL se configura en `src/app/core.ts` (`API_URL`) para despliegues.
 
-## API principal
 
-- `POST /api/auth/login`: autentica correo/contraseña y entrega JWT.
-- `/api/usuarios`: gestión de técnicos (solo ADMIN).
-- `/api/clientes`, `/api/equipos`: el administrador registra y edita clientes y registra equipos.
-- `/api/reparaciones`: administrador lista y registra órdenes con técnico asignado; el técnico solo lista y consulta sus órdenes asignadas.
-- `PATCH /api/reparaciones/{id}/asignacion`: asigna o reasigna una orden (ADMIN).
-- `PATCH /api/reparaciones/{id}/estado`: avance de reparación (TECHNICIAN).
-- `GET /api/seguimiento/{codigo}`: consulta pública con campos autorizados únicamente.
-- `GET /api/dashboard`: estadísticas según el rol.
-
-Roles persistidos: `ADMIN` y `TECHNICIAN`. El cliente no inicia sesión; consulta su código. Estados disponibles: recibido, en diagnóstico, en reparación, reparación terminada y entregado.
-
-## Seguridad y datos
-
-- BCrypt para contraseñas; JWT firmado en el backend.
-- Guards e interceptor Angular complementan la autorización obligatoria del backend.
-- El DTO público no contiene correo/teléfono del cliente, observaciones internas ni campos de seguridad.
-- RLS se mantiene activa y sin políticas de acceso directo para el Data API; Spring se conecta a PostgreSQL por JDBC. No se usa Supabase Auth ni Edge Functions.
-- `spring.jpa.hibernate.ddl-auto=validate`: Hibernate no altera el esquema remoto.
-
-## Verificación realizada
-
-- `npm run build`: correcto.
-- `mvn -DskipTests package`: correcto.
-- La conexión runtime a Supabase y el flujo de login requieren los valores privados de `backend/.env`; no hay credenciales configuradas en el workspace y por eso no se declaran como comprobados.
