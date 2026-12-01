@@ -8,3 +8,19 @@
 @media(max-width:640px){.lookup-inline{padding:25px 20px}}
 .lookup-card,.lookup-inline{width:min(590px,calc(100vw - 30px))}
 .field-error{display:block;margin-top:5px;color:#a43f3f;font-size:10px;font-weight:500;line-height:1.4}.form-panel label .field-error{color:#a43f3f}.login-card label .field-error{font-size:10px}
+.inline-hint{display:block;margin-top:5px;color:#4f6880;font-size:10px;font-weight:500;line-height:1.4}
+.lifecycle-panel{margin-top:16px;padding:19px}
+.equipment-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:14px}
+.equipment-card{padding:14px;border:1px solid var(--line);border-radius:6px;background:#fafcfe;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.equipment-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.equipment-card h3{margin:0;color:var(--ink);font-size:13px}
+.equipment-card p{margin:4px 0 0;color:var(--muted);font-size:11px;line-height:1.45}
+.equipment-card-actions{display:flex;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px solid #e8edf1}
+.lifecycle-list{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.lifecycle-item{padding:13px 14px;border:1px solid #e5ebf1;border-left:3px solid var(--primary);border-radius:5px;background:#fff}
+.lifecycle-item.current-order{border-left-color:#21683b;background:#f8fcf9}
+.lifecycle-item-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.lifecycle-meta{color:#5f7284;font-size:10px}
+.lifecycle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:11px;color:#395067}
+.lifecycle-grid strong{display:block;font-size:10px;color:#5f7284;margin-bottom:2px}
+@media(max-width:640px){.lifecycle-grid{grid-template-columns:1fr}}
