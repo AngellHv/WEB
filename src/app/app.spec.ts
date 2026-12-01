@@ -21,6 +21,6 @@ describe('App', () => {
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.brand')?.textContent).toContain('GALATECH');
-    expect(compiled.querySelector('.desktop-nav')?.textContent).toContain('Seguimiento');
+    expect(compiled.querySelector('.top-nav')?.textContent).toContain('Consultar reparación');
   });
 });

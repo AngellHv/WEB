@@ -22,7 +22,25 @@ public class RepairService {
         if(!actor.role.equals("ADMIN"))throw new org.springframework.security.access.AccessDeniedException("Solo el administrador puede registrar y asignar reparaciones.");
         AppUser technician=users.findById(request.technicianId()).orElseThrow(()->new IllegalArgumentException("Técnico no encontrado."));
         if(!technician.role.equals("TECHNICIAN")||!technician.active)throw new IllegalArgumentException("Selecciona un técnico activo.");
-        Equipment eq=new Equipment();eq.client=client;eq.kind=request.equipmentKind();eq.brand=request.equipmentBrand();eq.model=request.equipmentModel();eq.serialNumber=request.equipmentSerialNumber();eq.description=request.equipmentDescription();eq=equipment.save(eq);
+        Equipment eq;
+        if(request.equipmentId()!=null){
+            eq=equipment.findById(request.equipmentId()).orElseThrow(()->new IllegalArgumentException("Equipo no encontrado."));
+            if(!eq.client.id.equals(client.id))throw new IllegalArgumentException("El equipo seleccionado no pertenece al cliente.");
+            boolean updated=false;
+            if((eq.serialNumber==null||eq.serialNumber.isBlank())&&request.equipmentSerialNumber()!=null&&!request.equipmentSerialNumber().isBlank()){eq.serialNumber=request.equipmentSerialNumber().trim();updated=true;}
+            if((eq.description==null||eq.description.isBlank())&&request.equipmentDescription()!=null&&!request.equipmentDescription().isBlank()){eq.description=request.equipmentDescription().trim();updated=true;}
+            if(updated)eq=equipment.save(eq);
+        } else {
+            if(request.equipmentKind()==null||request.equipmentKind().isBlank())throw new IllegalArgumentException("Selecciona el tipo de equipo.");
+            if(request.equipmentBrand()==null||request.equipmentBrand().isBlank())throw new IllegalArgumentException("Ingresa la marca del equipo.");
+            String serial=request.equipmentSerialNumber()==null?null:request.equipmentSerialNumber().trim();
+            Equipment existing=(serial!=null&&!serial.isEmpty())?equipment.findFirstByClient_IdAndSerialNumberIgnoreCase(client.id,serial).orElse(null):null;
+            if(existing!=null){
+                eq=existing;
+            } else {
+                eq=new Equipment();eq.client=client;eq.kind=request.equipmentKind().trim();eq.brand=request.equipmentBrand().trim();eq.model=request.equipmentModel();eq.serialNumber=(serial!=null&&!serial.isEmpty())?serial:null;eq.description=request.equipmentDescription();eq=equipment.save(eq);
+            }
+        }
         Repair r=new Repair();r.client=client;r.equipment=eq;r.technician=technician;r.trackingCode=code();r.status=RepairStatus.RECEIVED;r.problemReported=request.problemReported();r.diagnosis=request.diagnosis();r.internalObservations=request.internalObservations();r.customerObservations=request.customerObservations();r.estimatedDelivery=request.estimatedDelivery();r=repairs.save(r);addHistory(r,actor,null,r.status,request.customerObservations());return view(r,true);
     }
     @Transactional public Contracts.RepairView assign(UUID id,Contracts.AssignmentRequest request,AppUser actor){
@@ -33,10 +51,29 @@ public class RepairService {
     }
     @Transactional public Contracts.RepairView updateStatus(UUID id,Contracts.StatusRequest request,AppUser actor){
         Repair r=find(id);authorize(r,actor);RepairStatus previous=r.status;
-        if(request.status().ordinal()<previous.ordinal()||request.status().ordinal()>previous.ordinal()+1)throw new IllegalArgumentException("La reparación debe avanzar a la siguiente etapa.");
+        if(!actor.role.equals("ADMIN")&&request.status().ordinal()<previous.ordinal())throw new IllegalArgumentException("No puedes retroceder el estado de la reparación.");
         r.status=request.status();
         if(request.diagnosis()!=null)r.diagnosis=request.diagnosis();if(request.customerObservation()!=null)r.customerObservations=request.customerObservation();r.estimatedDelivery=request.estimatedDelivery();
-        r.updatedAt=OffsetDateTime.now();if(r.status==RepairStatus.DELIVERED)r.deliveredAt=OffsetDateTime.now();r=repairs.save(r);addHistory(r,actor,previous,r.status,request.observation());return view(r,true);
+        r.updatedAt=OffsetDateTime.now();r.deliveredAt=r.status==RepairStatus.DELIVERED?OffsetDateTime.now():null;r=repairs.save(r);addHistory(r,actor,previous,r.status,request.observation());return view(r,true);
+    }
+    public List<Contracts.EquipmentView> clientEquipment(UUID clientId){
+        clients.findById(clientId).orElseThrow(()->new IllegalArgumentException("Cliente no encontrado."));
+        return equipment.findClientCatalog(clientId).stream().map(eq->{
+            var eqRepairs=repairs.findLifecycleByEquipmentId(eq.id);
+            var latest=eqRepairs.isEmpty()?null:eqRepairs.get(0);
+            return new Contracts.EquipmentView(eq.id,eq.client.id,eq.kind,eq.brand,eq.model,eq.serialNumber,eq.description,eq.createdAt,eqRepairs.size(),latest==null?null:latest.status.name(),latest==null?null:latest.status.label,latest==null?null:latest.createdAt);
+        }).toList();
+    }
+    public Contracts.EquipmentHistoryView equipmentLifecycle(UUID equipmentId,AppUser actor){
+        Equipment eq=equipment.findById(equipmentId).orElseThrow(()->new IllegalArgumentException("Equipo no encontrado."));
+        if(actor.role.equals("TECHNICIAN")&&!repairs.existsByEquipment_IdAndTechnician_Id(equipmentId,actor.id))throw new org.springframework.security.access.AccessDeniedException("No tienes acceso a la hoja de vida de este equipo.");
+        var eqRepairs=repairs.findLifecycleByEquipmentId(equipmentId).stream().map(r->view(r,true)).toList();
+        return new Contracts.EquipmentHistoryView(eq.id,eq.client.id,(eq.client.name+" "+Objects.toString(eq.client.lastName,"")).trim(),eq.client.phone,eq.kind,eq.brand,eq.model,eq.serialNumber,eq.description,eq.createdAt,eqRepairs);
+    }
+    @Transactional public void deleteRepair(UUID id,AppUser actor){
+        if(!actor.role.equals("ADMIN"))throw new org.springframework.security.access.AccessDeniedException("Solo el administrador puede eliminar reparaciones.");
+        Repair r=find(id);
+        repairs.delete(r);
     }
     public Contracts.PublicTracking tracking(String code){Repair r=repairs.findByTrackingCodeIgnoreCase(code.trim()).orElseThrow(()->new IllegalArgumentException("No se encontró ninguna reparación con ese código."));var events=history.findByRepair_IdAndIsPublicTrueOrderByCreatedAtAsc(r.id).stream().map(Contracts.HistoryView::of).toList();return Contracts.PublicTracking.of(r,events);}
     private Repair find(UUID id){return repairs.findById(id).orElseThrow(()->new IllegalArgumentException("Reparación no encontrada."));}

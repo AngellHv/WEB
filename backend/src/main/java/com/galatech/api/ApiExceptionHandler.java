@@ -13,7 +13,13 @@ import java.util.Objects;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
-    @ExceptionHandler(IllegalArgumentException.class) ResponseEntity<?> badRequest(IllegalArgumentException e){String message=Objects.toString(e.getMessage(),"Solicitud no válida.");Map<String,String> errors=message.toLowerCase().contains("contraseña")?Map.of("password",message):Map.of();return ResponseEntity.badRequest().body(Map.of("message",message,"errors",errors));}
+    @ExceptionHandler(IllegalArgumentException.class) ResponseEntity<?> badRequest(IllegalArgumentException e){
+        String message=Objects.toString(e.getMessage(),"Solicitud no válida.");
+        String lower=message.toLowerCase();
+        if(lower.contains("no encontrad")||lower.contains("no se encontró")) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message",message));
+        Map<String,String> errors=lower.contains("contraseña")?Map.of("password",message):Map.of();
+        return ResponseEntity.badRequest().body(Map.of("message",message,"errors",errors));
+    }
     @ExceptionHandler(MethodArgumentNotValidException.class) ResponseEntity<?> invalid(MethodArgumentNotValidException e){Map<String,String> errors=new LinkedHashMap<>();e.getBindingResult().getFieldErrors().forEach(error->errors.putIfAbsent(error.getField(),Objects.toString(error.getDefaultMessage(),"Revisa este campo.")));return ResponseEntity.badRequest().body(Map.of("message","Revisa los datos ingresados.","errors",errors));}
     @ExceptionHandler(HttpMessageNotReadableException.class) ResponseEntity<?> unreadable(HttpMessageNotReadableException e){return ResponseEntity.badRequest().body(Map.of("message","El formato de los datos no es válido."));}
     @ExceptionHandler(DataIntegrityViolationException.class) ResponseEntity<?> conflict(DataIntegrityViolationException e){return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message","El registro entra en conflicto con datos existentes."));}
